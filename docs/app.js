@@ -1,4 +1,4 @@
-import {Bridge,DEFAULT_HOST,LAN_FALLBACK,localPageHost} from './lib/bridge.mjs?v=ios-local-04';
+import {Bridge,DEFAULT_HOST,LAN_FALLBACK,localPageHost} from './lib/bridge.mjs?v=ios-local-05';
 import {PAGE,MAX_BYTES,fileHeader,encodePage,parsePages} from './lib/urf.mjs';
 import {openDocument,previewDocument,documentStrips} from './lib/document.mjs';
 const $=id=>document.getElementById(id);

@@ -12,6 +12,7 @@ test('shared LAN connection needs no personal link or stored pairing code',async
  const calls=mock(),b=new Bridge();await b.connect();await b.connect();
  assert.equal(calls[0].url,'http://stampa-casa.local/health');assert.equal(calls.filter(c=>c.url.endsWith('/session')).length,1);
  assert.ok(!calls[1].o.headers.Authorization);
+ assert.equal(calls[1].o.referrerPolicy,'same-origin');
 });
 test('only the known local name or a private IP is accepted',()=>{
  assert.equal(bridgeOrigin('192.168.10.2'),'http://192.168.10.2');

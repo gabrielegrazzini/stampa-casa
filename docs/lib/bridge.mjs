@@ -22,7 +22,7 @@ export class Bridge{
     if(signal?.aborted)control.abort();
     try{
       const response=await fetch(this.origin+path,{method,headers:{...headers,...(auth?{Authorization:`Bearer ${this.token}`}:{})},
-        body,signal:control.signal,mode:'cors',credentials:'omit',cache:'no-store',targetAddressSpace:'local'});
+        body,signal:control.signal,referrerPolicy:'same-origin',mode:'cors',credentials:'omit',cache:'no-store',targetAddressSpace:'local'});
       const data=await response.json();
       if(!response.ok||!data.ok){const e=new Error(data.message||`Errore HTTP ${response.status}`);e.status=response.status;throw e;}
       return data;

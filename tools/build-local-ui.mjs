@@ -4,8 +4,8 @@ const base='https://gabrielegrazzini.github.io/stampa-casa/';
 let html=await readFile(new URL('../docs/index.html',import.meta.url),'utf8');
 html=html.replaceAll("script-src 'self'", "script-src 'self' https://gabrielegrazzini.github.io")
   .replaceAll("style-src 'self'", "style-src 'self' https://gabrielegrazzini.github.io")
-  .replace(/href="\.\/style\.css[^"]*"/,`href="${base}style.css?v=ios-local-04"`)
-  .replace(/src="\.\/app\.js[^"]*"/,`src="${base}app.js?v=ios-local-04"`)
+  .replace(/href="\.\/style\.css[^"]*"/,`href="${base}style.css?v=ios-local-05"`)
+  .replace(/src="\.\/app\.js[^"]*"/,`src="${base}app.js?v=ios-local-05"`)
   .replace('href="./" aria-label=', 'href="/" aria-label=');
 if(html.includes(')LOCALHTML"'))throw new Error('Invalid raw string delimiter in HTML');
 await writeFile(new URL('../firmware/local_ui.h',import.meta.url),
