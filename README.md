@@ -69,9 +69,13 @@ Se il caricamento rimane su `Connecting`, tieni premuto **BOOT** durante la conn
 
 1. Nel monitor seriale invia **`K`** per leggere il codice di abbinamento della scheda.
 2. Apri la [pagina di prova](https://gabrielegrazzini.github.io/stampa-casa/) in Chrome, dalla stessa rete dell’ESP32.
-3. Inserisci l’IP dell’ESP32 e il codice di abbinamento.
-4. Premi **Verifica collegamento** e consenti l’accesso alla rete locale quando Chrome lo richiede.
-5. Quando compare **Collegato**, accendi la HP, inserisci carta A4 e premi **Stampa una pagina**.
+3. Solo al primo accesso, apri **Configurazione della scheda**, inserisci IP e codice e premi **Salva e continua**. Un collegamento personale di abbinamento può precompilare entrambi senza pubblicarli nel sito.
+4. Consenti l’accesso alla rete locale quando Chrome lo richiede.
+5. Quando compare **ESP32 pronto**, accendi la HP, inserisci carta A4 e premi **Stampa una pagina**.
+
+Alle aperture successive, nello stesso browser, il sito recupera la configurazione e si ricollega automaticamente se il permesso è già concesso. IP e codice rimangono nella sezione di configurazione, normalmente chiusa. Il sito riprova ogni 30 secondi mentre è visibile e quando torni sulla pagina; nessuna stampa parte automaticamente.
+
+L’ESP32 acceso 24/7 resta disponibile sulla LAN, ma ogni nuovo browser deve conoscere la scheda e autorizzare il sito. Se cancelli i dati del browser o usi una sessione privata, può essere necessario configurarlo di nuovo. Se il router cambia l’IP della scheda, aggiorna l’indirizzo salvato; una prenotazione DHCP sul router è una possibilità da configurare separatamente.
 
 L’ESP32 non stampa automaticamente al riavvio. Il sito non reinvia automaticamente una richiesta se il risultato è incerto: controlla la HP prima di riprovare.
 
@@ -136,6 +140,7 @@ La pagina dimostrativa è conservata nella flash e inviata come flusso tramite `
 │   └── test_job.h              # Pagina URF e richiesta IPP nella flash
 ├── tools/
 │   ├── check_bridge.py         # Verifica HTTP, CORS e accessi senza stampare
+│   ├── test_autoconnect.cjs     # Verifica riconnessione e primo permesso
 │   ├── generate_fixture.py     # Rigenera la pagina dimostrativa
 │   └── verify_fixture.py       # Confronta i pixel decodificati da CUPS
 └── README.md
@@ -148,8 +153,9 @@ Build, log locali, archivi, file `.env` e chiavi private sono esclusi da Git tra
 Dalla cartella della repository:
 
 ```bash
-# Sintassi JavaScript
+# Sintassi JavaScript e comportamento della riconnessione
 node --check docs/app.js
+node --test tools/test_autoconnect.cjs
 
 # Generazione e decodifica indipendente della pagina URF
 python3 tools/generate_fixture.py
