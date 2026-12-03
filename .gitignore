@@ -3,3 +3,14 @@ evidence/
 __pycache__/
 *.zip
 .local/
+
+# Credenziali, chiavi e strumenti locali
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets.h
+secrets.json
+credentials.json
+.tools/

@@ -25,7 +25,7 @@ function endpoint(path) {
   if (octets.length !== 4 || octets.some(n => !/^\d{1,3}$/.test(n) || +n > 255) ||
       !(+octets[0] === 10 || (+octets[0] === 192 && +octets[1] === 168) ||
         (+octets[0] === 172 && +octets[1] >= 16 && +octets[1] <= 31))) {
-    throw new Error('Inserisci un indirizzo IPv4 privato valido, per esempio 192.168.1.112.');
+    throw new Error('Inserisci un indirizzo IPv4 privato valido, per esempio 192.168.1.100.');
   }
   return `http://${ip}${path}`;
 }
