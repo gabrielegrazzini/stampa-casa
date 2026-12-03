@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src http: https:; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>Stampa casa · Prova di collegamento</title>
+<link rel="stylesheet" href="./style.css"><script src="./app.js" defer></script>
+</head>
+<body>
+<main>
+<header><span class="tag">STAMPA CASA · PROVA 02</span><h1>Dal browser<br>alla tua stampante.</h1><p>Verifichiamo il collegamento con l’ESP32 prima di aggiungere foto e PDF.</p></header>
+<section aria-labelledby="connection-title"><div class="section-top"><h2 id="connection-title">Collega l’ESP32</h2><span id="status" role="status">Da collegare</span></div>
+<label for="address">Indirizzo IP dell’ESP32</label><input id="address" inputmode="decimal" autocomplete="off" spellcheck="false" value="192.168.1.112">
+<label for="key">Codice di abbinamento</label><input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="Il codice della tua scheda" maxlength="32">
+<p class="hint">Il codice resta in questo browser. La password Wi-Fi non serve qui.</p>
+<button id="connect" type="button">Verifica collegamento</button>
+<p id="connection-result" class="result" aria-live="polite">Apri questa pagina in Chrome e consenti l’accesso alla rete locale quando richiesto.</p></section>
+<section aria-labelledby="print-title"><h2 id="print-title">Stampa una pagina di prova</h2><p>Invia un solo foglio A4 con la scritta <strong>ESP32 OK</strong>. Accendi la HP e verifica che abbia carta.</p><button id="print" class="secondary" type="button" disabled>Stampa una pagina</button><p id="print-result" class="result" aria-live="polite">Disponibile dopo la verifica del collegamento.</p></section>
+<details><summary>Se il collegamento non riesce</summary><p>Controlla che ESP32 e computer siano sulla stessa rete. Consenti a questo sito l’accesso alla rete locale nelle autorizzazioni di Chrome. L’indirizzo IP può cambiare dopo un riavvio del router.</p><p>Su iPhone il collegamento HTTPS verso un dispositivo HTTP locale può essere bloccato: questa prima prova è pensata per Chrome sul computer.</p><p id="browser-info"></p></details>
+<footer>HP LaserJet M1217nfw · Il documento di prova parte dall’ESP32. Nessun server sul computer.</footer>
+</main>
+</body></html>

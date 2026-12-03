@@ -1,0 +1,5 @@
+.build/
+evidence/
+__pycache__/
+*.zip
+.local/
