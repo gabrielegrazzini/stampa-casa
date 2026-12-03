@@ -14,3 +14,4 @@ secrets.h
 secrets.json
 credentials.json
 .tools/
+node_modules/

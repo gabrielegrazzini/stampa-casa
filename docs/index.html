@@ -1,25 +1,16 @@
-<!doctype html>
-<html lang="it">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src http: https:; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
-<title>Stampa casa</title>
-<link rel="stylesheet" href="./style.css?v=auto-connect-1"><script src="./app.js?v=auto-connect-1" defer></script>
-</head>
-<body>
-<main>
-<header><span class="tag">STAMPA CASA</span><h1>La tua stampante,<br>pronta dal browser.</h1><p>L’ESP32 resta acceso e il sito lo raggiunge automaticamente. Stiamo completando la prova prima di aggiungere foto e PDF.</p></header>
-<section aria-labelledby="connection-title"><div class="section-top"><h2 id="connection-title">La stampante di casa</h2><span id="status" role="status">Connessione…</span></div>
-<p id="connection-result" class="result" aria-live="polite">Recupero la configurazione salvata…</p>
-<button id="connect" type="button" hidden>Consenti accesso alla rete locale</button>
-<details id="setup"><summary>Configurazione della scheda</summary>
-<label for="address">Indirizzo IP dell’ESP32</label><input id="address" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="192.168.1.100">
-<label for="key">Codice di abbinamento</label><input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="Il codice della tua scheda" maxlength="32">
-<p class="hint">Configurazione iniziale, una sola volta per browser. I dati restano su questo dispositivo; la password Wi-Fi non serve qui.</p>
-<button id="save" type="button">Salva e continua</button></details></section>
-<section aria-labelledby="print-title"><h2 id="print-title">Stampa una pagina di prova</h2><p>Invia un solo foglio A4 con la scritta <strong>ESP32 OK</strong>. Accendi la HP e verifica che abbia carta.</p><button id="print" class="secondary" type="button" disabled>Stampa una pagina</button><p id="print-result" class="result" aria-live="polite">Disponibile appena l’ESP32 è raggiungibile.</p></section>
-<details><summary>Se la stampante non è disponibile</summary><p>Controlla che ESP32 e questo dispositivo siano sulla stessa rete. Il sito riprova automaticamente ogni 30 secondi e quando torni sulla pagina. L’ESP32 acceso non richiede un nuovo abbinamento a ogni visita.</p><p>Il browser deve autorizzare l’accesso alla rete locale. Se il permesso viene revocato, va consentito di nuovo. Se il router cambia l’IP dell’ESP32, aggiornalo nella configurazione.</p><p>Su iPhone il collegamento HTTPS verso un dispositivo HTTP locale può essere bloccato: questa prima prova è pensata per Chrome sul computer.</p><p id="browser-info"></p></details>
-<footer>HP LaserJet M1217nfw · Il documento di prova parte dall’ESP32. Nessun server sul computer.</footer>
-</main>
-</body></html>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src http: https:; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self'; img-src 'self' blob: data:; base-uri 'none'; form-action 'none'">
+<title>Stampa casa</title><link rel="stylesheet" href="./style.css?v=shared-03"><script type="module" src="./app.js?v=shared-03"></script></head><body>
+<main><header><a class="brand" href="./" aria-label="Stampa casa, pagina iniziale"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8 12V4h16v8M8 24H4V12h24v12h-4M8 20h16v9H8z"/><circle cx="24" cy="16" r="1"/></svg>Stampa casa</a><span class="local-label">SULLA TUA RETE</span></header>
+<div class="intro"><div><p class="eyebrow">DAL TUO SCHERMO ALLA CARTA</p><h1>Le tue cose,<br>pronte da stampare.</h1><p class="lead">Scegli un documento o una foto. Al resto pensano il browser e la stampante di casa.</p></div><div class="connection"><span id="status" role="status">Cerco la stampante…</span><p id="connection-result" class="message" aria-live="polite">Collegamento automatico sulla rete di casa.</p><button id="connect" type="button" hidden>Consenti accesso alla rete locale</button></div></div>
+<div class="workspace"><section class="card upload-card" aria-labelledby="upload-title"><div class="card-heading"><span class="step">01</span><h2 id="upload-title">Cosa stampiamo?</h2></div>
+<label id="dropzone" class="dropzone"><input id="file" type="file" accept="application/pdf,image/jpeg,image/png,image/webp"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M14 4h14l9 9v29H11V4h3zm14 0v11h10M18 25h12m-12 7h12"/></svg><strong>Scegli un file</strong><span>oppure trascinalo qui</span><small>PDF, JPEG, PNG, WebP · fino a 20 MB</small></label>
+<p id="file-message" class="message" aria-live="polite">Il file viene elaborato su questo dispositivo.</p>
+<div class="document-info"><strong id="file-name">Nessun file selezionato</strong><span id="file-meta"></span></div>
+<label class="field-label" for="pages">Pagine da stampare</label><input id="pages" type="text" placeholder="Tutte, oppure 1-3, 5" autocomplete="off"><p class="hint">A4 · scala di grigi · solo fronte · massimo 10 pagine per invio</p>
+<button id="print" class="primary" type="button" disabled>Stampa documento</button><button id="cancel" class="quiet" type="button" hidden>Interrompi invio</button>
+<div id="progress-area" hidden><progress id="progress" max="100" value="0" aria-label="Preparazione e invio"></progress><p id="progress-text" class="hint" aria-live="polite"></p></div><p id="print-result" class="message" aria-live="polite"></p></section>
+<section class="card preview-card" aria-labelledby="preview-title"><div class="card-heading"><span class="step">02</span><h2 id="preview-title">Un’occhiata prima di stampare</h2></div><div id="empty-preview" class="empty-preview"><div class="paper-outline"></div><p>L’anteprima comparirà qui.</p><span>Come sul foglio, in scala di grigi.</span></div><div id="preview-area" hidden><div class="paper-stage"><canvas id="preview" aria-label="Anteprima della pagina A4"></canvas></div><nav class="preview-nav" aria-label="Pagine anteprima"><button id="previous" type="button">Precedente</button><span id="page-label"></span><button id="next" type="button">Successiva</button></nav></div></section>
+<aside class="card toner-card" aria-labelledby="toner-title"><div class="toner-heading"><div><p class="eyebrow">HP LASERJET M1217NFW</p><h2 id="toner-title">Toner nero</h2></div><button id="refresh-toner" class="icon-button" type="button" aria-label="Aggiorna il livello toner">↻</button></div><div class="toner-content"><div id="toner-gauge" class="cartridge unknown" role="progressbar" aria-label="Toner nero residuo" aria-valuemin="0" aria-valuemax="100"><div class="cartridge-cap"></div><div class="cartridge-window"><div class="toner-fill"><i></i><i></i><i></i><i></i><i></i></div></div><div class="cartridge-base"></div></div><div><strong id="toner-value">—</strong><p id="toner-description">Leggo il livello dalla stampante…</p></div></div><p class="hint">La durata dipende dal contenuto delle pagine. Il valore arriva dalla HP ed è approssimativo.</p></aside></div>
+<details class="advanced"><summary>Collegamento e strumenti</summary><p>Non servono codici di abbinamento: la modalità è condivisa tra i dispositivi della rete di casa. Il browser richiede il consenso iniziale per accedere alla LAN.</p><label for="address">Nome locale o IP alternativo, se il rilevamento non riesce</label><div class="address-row"><input id="address" type="text" value="stampa-casa.local" autocomplete="off" spellcheck="false"><button id="save" type="button">Usa indirizzo</button></div><button id="test" class="quiet" type="button" disabled>Stampa pagina di prova</button><p class="hint">Se il dispositivo non risolve i nomi .local, puoi usare l’IP dell’ESP32. Safari su iPhone va verificato separatamente per il collegamento HTTPS verso HTTP locale.</p></details>
+<footer><span>Preparati nel browser. Stampati a casa.</span><span>Nessun PC usato come server.</span></footer></main></body></html>

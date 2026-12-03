@@ -1,183 +1,139 @@
-'use strict';
-const $ = id => document.getElementById(id);
-const address = $('address'), key = $('key'), connect = $('connect'), save = $('save');
-const print = $('print'), setup = $('setup'), status = $('status');
-const connectionResult = $('connection-result'), printResult = $('print-result');
-const storageKey = 'stampa-casa:prova-02';
-let linked = false, busy = false, dirty = false, hadConnected = false;
-let permissionState = 'unknown';
-let permissionStatus;
-
-try {
-  const saved = JSON.parse(localStorage.getItem(storageKey) || '{}');
-  if (typeof saved.ip === 'string') address.value = saved.ip;
-  if (typeof saved.key === 'string') key.value = saved.key;
-  hadConnected = saved.connected === true;
-} catch { /* The configuration can still be used in this tab. */ }
-
-const fragment = new URLSearchParams(location.hash.slice(1));
-if (fragment.has('key') || fragment.has('ip')) {
-  if (/^[a-f0-9]{32}$/i.test(fragment.get('key') || '')) key.value = fragment.get('key');
-  if (fragment.has('ip')) address.value = fragment.get('ip');
-  history.replaceState(null, '', location.pathname + location.search);
+import {Bridge,DEFAULT_HOST,LAN_FALLBACK} from './lib/bridge.mjs';
+import {PAGE,MAX_BYTES,fileHeader,encodePage,parsePages} from './lib/urf.mjs';
+import {openDocument,previewDocument,documentStrips} from './lib/document.mjs';
+const $=id=>document.getElementById(id);
+let bridge,online=false,busy=false,connecting=false,doc=null,currentPage=1,loadNumber=0,controller=null,previewBusy=false;
+let permission='unknown',permissionStatus=null;
+const prefsKey='stampa-casa:shared';
+let host=DEFAULT_HOST,hadConnected=false;
+try{const p=JSON.parse(localStorage.getItem(prefsKey)||'{}');host=p.host||DEFAULT_HOST;hadConnected=p.connected===true;
+  localStorage.removeItem('stampa-casa:prova-02');}catch{}
+try{bridge=new Bridge(host);}catch{host=DEFAULT_HOST;bridge=new Bridge();}
+$('address').value=host;
+// Retire previous personal links; no token or pairing code is read or needed.
+if(location.hash)history.replaceState(null,'',location.pathname+location.search);
+function remember(){try{localStorage.setItem(prefsKey,JSON.stringify({host,connected:hadConnected}));}catch{}}
+function state(text,kind=''){$('status').textContent=text;$('status').className=kind;}
+function note(text,kind=''){$('connection-result').textContent=text;$('connection-result').className=`message ${kind}`;}
+function controls(){
+  $('file').disabled=busy;$('print').disabled=busy||!online||!doc;
+  $('test').disabled=busy||!online;$('connect').disabled=busy||connecting;
+  $('cancel').hidden=!controller;$('pages').disabled=busy;
+  $('previous').disabled=busy||previewBusy||!doc||currentPage<=1;$('next').disabled=busy||previewBusy||!doc||currentPage>=doc.pages;
+  $('save').disabled=busy||connecting;$('address').disabled=busy||connecting;
 }
-function savePairing() {
-  try {
-    localStorage.setItem(storageKey, JSON.stringify({
-      ip:address.value.trim(), key:key.value.trim(), connected:hadConnected,
-    }));
-  } catch { /* Private or restricted storage may not persist between visits. */ }
+async function readPermission(){
+  if(permissionStatus)return permission=permissionStatus.state;
+  try{permissionStatus=await navigator.permissions.query({name:'local-network'});permission=permissionStatus.state;}
+  catch{permission='unknown';}return permission;
 }
-function endpoint(path) {
-  const ip = address.value.trim();
-  const octets = ip.split('.');
-  if (octets.length !== 4 || octets.some(n => !/^\d{1,3}$/.test(n) || +n > 255) ||
-      !(+octets[0] === 10 || (+octets[0] === 192 && +octets[1] === 168) ||
-        (+octets[0] === 172 && +octets[1] >= 16 && +octets[1] <= 31))) {
-    throw new Error('Inserisci l’indirizzo IP locale dell’ESP32, per esempio 192.168.1.100.');
-  }
-  return `http://${ip}${path}`;
+function needsPermission(){
+  $('connect').hidden=false;
+  if(permission==='denied'){
+    state('Accesso da consentire','warning');note('Consenti la rete locale nelle autorizzazioni di questo sito in Chrome, poi riprova.');
+    $('connect').textContent='Riprova';
+  }else{state('Primo accesso','warning');note('Consenti una volta a questo browser di raggiungere la stampante sulla rete di casa.');$('connect').textContent='Consenti accesso alla rete locale';}
 }
-function validPairing() {
-  try { endpoint('/health'); } catch { return false; }
-  return /^[a-f0-9]{32}$/i.test(key.value.trim());
-}
-function controls() {
-  connect.disabled = busy; save.disabled = busy;
-  print.disabled = busy || !linked || dirty || !validPairing();
-  address.disabled = busy; key.disabled = busy;
-}
-function message(label, text, state = '') {
-  status.textContent = label; status.className = state;
-  connectionResult.textContent = text; connectionResult.className = `result ${state}`;
-}
-function showPermission() {
-  linked = false; connect.hidden = false;
-  if (permissionState === 'denied') {
-    connect.textContent = 'Riprova dopo aver consentito l’accesso';
-    message('Accesso da consentire', 'Consenti l’accesso alla rete locale nelle autorizzazioni di questo sito in Chrome. Poi riprova.', 'error');
-  } else {
-    connect.textContent = 'Consenti accesso alla rete locale';
-    message('Primo accesso', 'L’ESP32 è già acceso. Consenti una volta a questo browser di raggiungerlo sulla rete di casa.');
-  }
-  controls();
-}
-function editConfiguration() {
-  dirty = true; linked = false; connect.hidden = true;
-  message('Configurazione da salvare', 'Salva i dati della scheda. Alle prossime aperture il collegamento sarà automatico.');
-  controls();
-}
-address.addEventListener('input', editConfiguration);
-key.addEventListener('input', editConfiguration);
-
-async function request(path, options = {}, timeout = 12000) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeout);
-  try {
-    const response = await fetch(endpoint(path), {
-      ...options, mode:'cors', credentials:'omit', cache:'no-store',
-      targetAddressSpace:'local', signal:controller.signal,
-    });
-    const data = await response.json();
-    if (!response.ok || !data.ok) throw new Error(data.message || `Risposta HTTP ${response.status}`);
-    return data;
-  } catch (error) {
-    if (error.name === 'AbortError') throw new Error('L’ESP32 non risponde. Controlla che questo dispositivo sia sulla rete di casa e che l’ESP32 sia acceso.');
-    if (error instanceof TypeError) throw new Error('ESP32 non raggiungibile. Controlla la rete di casa, il suo indirizzo IP e il permesso di accesso alla rete locale di Chrome.');
-    throw error;
-  } finally { clearTimeout(timer); }
-}
-async function readPermission() {
-  if (permissionStatus) return permissionState = permissionStatus.state;
-  if (!navigator.permissions?.query) return permissionState = 'unknown';
-  try {
-    // Do not query the legacy combined permission name: it is unsafe on some older Chromium builds.
-    permissionStatus = await navigator.permissions.query({name:'local-network'});
-    permissionState = permissionStatus.state;
-    return permissionState;
-  } catch { return permissionState = 'unknown'; }
-}
-async function connectDevice() {
-  if (busy) return;
-  if (!validPairing()) {
-    setup.open = true; connect.hidden = true;
-    message('Prima configurazione', 'Inserisci una sola volta l’indirizzo e il codice dell’ESP32, oppure apri il collegamento personale di abbinamento.');
-    controls(); return;
-  }
-  dirty = false; busy = true; connect.hidden = true; controls();
-  message('Connessione…', 'Contatto automaticamente l’ESP32…');
-  try {
-    const health = await request('/health');
-    if (health.device !== 'stampa-casa' || health.version !== 'prova-02') throw new Error('Il dispositivo risponde, ma il firmware non corrisponde a questa prova.');
-    linked = true; hadConnected = true; savePairing(); setup.open = false;
-    message('ESP32 pronto', 'Collegamento attivo. L’ESP32 è pronto a inoltrare la stampa alla HP.', 'ok');
-    printResult.textContent = 'Puoi inviare una pagina di prova.';
-    printResult.className = 'result';
-    await readPermission();
-  } catch (error) {
-    linked = false;
-    await readPermission();
-    if (permissionState === 'denied') showPermission();
-    else {
-      message('In attesa dell’ESP32', error.message, 'error');
-      connect.textContent = 'Riprova'; connect.hidden = false;
+async function connect(){
+  if(busy||connecting)return;connecting=true;$('connect').hidden=true;controls();state('Cerco la stampante…');
+  try{
+    try{await bridge.connect();}
+    catch(e){
+      if(host!==DEFAULT_HOST)throw e;
+      bridge=new Bridge(LAN_FALLBACK);await bridge.connect();
     }
-  } finally { busy = false; controls(); }
+    online=true;hadConnected=true;remember();state('ESP32 pronto','ok');
+    note('Chi è sulla rete di casa può stampare da questo sito. Nessun codice da inserire.');
+    await readPermission();await updateToner();
+  }catch(e){online=false;await readPermission();if(permission==='denied')needsPermission();
+    else{state('In attesa della stampante','warning');note(e.message,'error');$('connect').textContent='Riprova';$('connect').hidden=false;}}
+  finally{connecting=false;controls();}
 }
-function mayReconnect() {
-  return permissionState === 'granted' || (permissionState === 'unknown' && hadConnected);
+async function updateToner(){
+  if(!online||busy)return;
+  try{
+    const data=await bridge.call('/toner',{timeout:10000});
+    const known=Number.isInteger(data.percent)&&data.percent>=0&&data.percent<=100;
+    const gauge=$('toner-gauge');gauge.classList.toggle('unknown',!known);
+    if(known){
+      gauge.style.setProperty('--level',`${data.percent}%`);gauge.setAttribute('aria-valuenow',String(data.percent));
+      $('toner-value').textContent=`${data.percent}%`;
+      $('toner-description').textContent=data.stale?'Ultimo dato disponibile · stima HP':'Stima approssimativa comunicata dalla HP';
+    }else{gauge.removeAttribute('aria-valuenow');$('toner-value').textContent='—';$('toner-description').textContent='La HP non comunica un livello leggibile.';}
+  }catch{$('toner-description').textContent='Livello toner momentaneamente non disponibile.';}
 }
-function reconnect() {
-  if (!busy && !dirty && validPairing() && mayReconnect() && document.visibilityState === 'visible') {
-    void connectDevice();
-  }
+async function showPreview(){
+  if(!doc||previewBusy)return;previewBusy=true;const version=loadNumber;
+  $('page-label').textContent=`Pagina ${currentPage} di ${doc.pages}`;controls();
+  try{await previewDocument(doc,currentPage,$('preview'));if(version!==loadNumber)return;}
+  catch{$('file-message').textContent='Anteprima non disponibile per questa pagina.';}
+  finally{previewBusy=false;controls();}
 }
-// Manual action is only needed for initial permission or recovery, never a routine verification step.
-connect.addEventListener('click', () => { void connectDevice(); });
-save.addEventListener('click', () => {
-  if (!validPairing()) {
-    setup.open = true;
-    message('Dati da completare', 'Inserisci un IP locale valido e il codice di abbinamento di 32 caratteri della scheda.', 'error');
-    return;
-  }
-  dirty = false; hadConnected = false; savePairing();
-  // This click is an explicit user gesture and may trigger the first browser permission prompt.
-  void connectDevice();
-});
-print.addEventListener('click', async () => {
-  if (busy || !linked || dirty || !validPairing()) return;
-  busy = true; controls(); printResult.className = 'result';
-  printResult.textContent = 'Invio una sola pagina alla HP…';
-  const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2,'0')).join('');
-  try {
-    const data = await request('/test-print', {method:'POST', headers:{
-      Authorization:`Bearer ${key.value.trim()}`, 'X-Request-Id':id,
-    }}, 65000);
-    savePairing(); printResult.textContent = data.message; printResult.className = 'result ok';
-  } catch (error) {
-    printResult.textContent = `${error.message} Nessun reinvio automatico: controlla il foglio e la HP prima di un altro tentativo.`;
-    printResult.className = 'result error';
-    if (error.message === 'Codice di abbinamento errato') {
-      linked = false; setup.open = true;
-      message('Abbinamento da aggiornare', 'Il codice salvato non corrisponde a quello della scheda. Aggiornalo nella configurazione.', 'error');
+async function load(file){
+  if(!file||busy)return;
+  const version=++loadNumber;busy=true;controls();$('file-message').className='message';$('file-message').textContent='Apro il file nel browser…';
+  const old=doc;doc=null;if(old)await old.destroy();
+  try{
+    const opened=await openDocument(file);if(version!==loadNumber){await opened.destroy();return;}
+    doc=opened;currentPage=1;$('preview-area').hidden=false;$('empty-preview').hidden=true;
+    $('file-name').textContent=file.name;$('file-meta').textContent=`${(file.size/1024/1024).toFixed(2)} MB · ${doc.pages} ${doc.pages===1?'pagina':'pagine'}`;
+    $('pages').value=doc.pages>10?'1-10':doc.pages===1?'1':`1-${doc.pages}`;
+    $('file-message').textContent=doc.pages>10?'Selezionate le prime 10 pagine. Puoi cambiare l’intervallo.':'Anteprima in scala di grigi su A4. Il file rimane nel browser.';
+    await showPreview();
+  }catch(e){$('file-message').textContent=e.message;$('file-message').className='message error';$('preview-area').hidden=true;$('empty-preview').hidden=false;}
+  finally{busy=false;controls();}
+}
+function progress(value,text){$('progress-area').hidden=false;$('progress').value=value;$('progress-text').textContent=text;}
+async function printDocument(){
+  if(!doc||busy||!online)return;
+  let pages;try{pages=parsePages($('pages').value,doc.pages);}catch(e){$('print-result').textContent=e.message;return;}
+  busy=true;controller=new AbortController();controls();$('print-result').textContent='';
+  const signal=controller.signal;
+  try{
+    const parts=[fileHeader(pages.length)];let bytes=12;
+    for(let i=0;i<pages.length;i++){
+      signal.throwIfAborted();
+      const page=await encodePage(documentStrips(doc,pages[i],signal),{signal,maxBytes:MAX_BYTES-bytes,
+        onProgress:f=>progress(Math.round(50*(i+f)/pages.length),`Preparo pagina ${i+1} di ${pages.length}…`)});
+      parts.push(page);bytes+=page.size;
     }
-  } finally { busy = false; controls(); }
+    signal.throwIfAborted();
+    const blob=new Blob(parts,{type:'image/urf'});
+    progress(50,'Invio il documento alla stampante…');
+    const result=await bridge.print(blob,pages.length,{signal,onProgress:f=>progress(50+Math.round(f*45),'Trasferimento a blocchi…')});
+    progress(100,'Documento accettato dalla HP');$('print-result').textContent=result.message;$('print-result').className='message ok';
+  }catch(e){
+    $('print-result').textContent=e.name==='AbortError'?'Invio interrotto. Controlla eventuali pagine già ricevute dalla HP.':`${e.message} Controlla la HP prima di riprovare.`;
+    $('print-result').className='message error';
+  }finally{busy=false;controller=null;controls();void updateToner();}
+}
+$('file').addEventListener('change',()=>void load($('file').files[0]));
+$('dropzone').addEventListener('dragover',e=>{e.preventDefault();$('dropzone').classList.add('dragging');});
+$('dropzone').addEventListener('dragleave',()=>$('dropzone').classList.remove('dragging'));
+$('dropzone').addEventListener('drop',e=>{e.preventDefault();$('dropzone').classList.remove('dragging');void load(e.dataTransfer.files[0]);});
+$('previous').addEventListener('click',()=>{if(!previewBusy&&currentPage>1){currentPage--;void showPreview();}});
+$('next').addEventListener('click',()=>{if(!previewBusy&&doc&&currentPage<doc.pages){currentPage++;void showPreview();}});
+$('print').addEventListener('click',()=>void printDocument());
+$('cancel').addEventListener('click',()=>controller?.abort());
+$('connect').addEventListener('click',()=>void connect());
+$('refresh-toner').addEventListener('click',()=>void updateToner());
+$('save').addEventListener('click',()=>{
+  try{const b=new Bridge($('address').value);host=$('address').value.trim();bridge=b;online=false;remember();void connect();}
+  catch(e){note(e.message,'error');}
 });
-async function start() {
-  controls();
-  $('browser-info').textContent = `Contesto HTTPS: ${window.isSecureContext ? 'sì' : 'no'}. ${navigator.userAgent}`;
-  await readPermission();
-  if (permissionStatus?.addEventListener) permissionStatus.addEventListener('change', () => {
-    permissionState = permissionStatus.state;
-    if (permissionState === 'granted') reconnect();
-    else showPermission();
+$('test').addEventListener('click',async()=>{
+  if(busy||!online)return;busy=true;controls();
+  try{const data=await bridge.call('/test-print',{method:'POST',auth:true,timeout:65000});$('print-result').textContent=data.message;}
+  catch(e){$('print-result').textContent=e.message;}
+  finally{busy=false;controls();}
+});
+function reconnect(){if(!busy&&!connecting&&document.visibilityState==='visible'&&(permission==='granted'||(permission==='unknown'&&hadConnected)))void connect();}
+document.addEventListener('visibilitychange',reconnect);window.addEventListener('focus',reconnect);setInterval(reconnect,30000);
+async function start(){
+  controls();await readPermission();
+  if(permissionStatus?.addEventListener)permissionStatus.addEventListener('change',()=>{
+    permission=permissionStatus.state;if(permission==='granted')reconnect();else{online=false;needsPermission();controls();}
   });
-  if (!validPairing()) { await connectDevice(); return; }
-  savePairing();
-  if (mayReconnect()) await connectDevice();
-  else showPermission();
+  if(permission==='granted'||(permission==='unknown'&&hadConnected))await connect();else needsPermission();
 }
-document.addEventListener('visibilitychange', reconnect);
-window.addEventListener('focus', reconnect);
-setInterval(reconnect, 30000);
 void start();
