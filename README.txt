@@ -40,7 +40,12 @@ Non condividere quel link: contiene un codice che abilita la stampa sulla LAN.
 Gli input IP vengono limitati a IPv4 privati per evitare destinazioni arbitrarie.
 
 PUBBLICARE SU GITHUB PAGES
-Repository pubblico, ramo main, cartella /docs, HTTPS.
+La repository è privata per richiesta dell'utente. GitHub Free consente Pages
+solo da repository pubbliche; Pro e altri piani indicati da GitHub supportano
+anche repository private. Non cambiare visibilità senza richiesta dell'utente.
+La pubblicazione iniziale era su ramo main, cartella /docs, HTTPS.
+Le istruzioni seguenti servono per una futura riattivazione compatibile con
+il piano dell'account e con la visibilità scelta.
 Dall'interfaccia GitHub: Settings -> Pages -> Deploy from a branch -> main /docs.
 Oppure, dopo aver effettuato login con gh e push del ramo main:
   gh api --method POST repos/UTENTE/REPO/pages -f build_type=legacy -f 'source[branch]=main' -f 'source[path]=/docs'
