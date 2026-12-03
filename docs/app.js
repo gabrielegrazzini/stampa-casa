@@ -1,15 +1,18 @@
-import {Bridge,DEFAULT_HOST,LAN_FALLBACK} from './lib/bridge.mjs';
+import {Bridge,DEFAULT_HOST,LAN_FALLBACK,localPageHost} from './lib/bridge.mjs?v=ios-local-04';
 import {PAGE,MAX_BYTES,fileHeader,encodePage,parsePages} from './lib/urf.mjs';
 import {openDocument,previewDocument,documentStrips} from './lib/document.mjs';
 const $=id=>document.getElementById(id);
 let bridge,online=false,busy=false,connecting=false,doc=null,currentPage=1,loadNumber=0,controller=null,previewBusy=false;
 let permission='unknown',permissionStatus=null;
 const prefsKey='stampa-casa:shared';
-let host=DEFAULT_HOST,hadConnected=false;
-try{const p=JSON.parse(localStorage.getItem(prefsKey)||'{}');host=p.host||DEFAULT_HOST;hadConnected=p.connected===true;
+const localHost=localPageHost(window.location);
+let host=localHost||DEFAULT_HOST,hadConnected=false;
+try{const p=JSON.parse(localStorage.getItem(prefsKey)||'{}');host=localHost||p.host||DEFAULT_HOST;hadConnected=p.connected===true;
   localStorage.removeItem('stampa-casa:prova-02');}catch{}
 try{bridge=new Bridge(host);}catch{host=DEFAULT_HOST;bridge=new Bridge();}
 $('address').value=host;
+const localLink=$('local-site');
+if(localLink){localLink.href=`http://${LAN_FALLBACK}/`;localLink.hidden=!!localHost;}
 // Retire previous personal links; no token or pairing code is read or needed.
 if(location.hash)history.replaceState(null,'',location.pathname+location.search);
 function remember(){try{localStorage.setItem(prefsKey,JSON.stringify({host,connected:hadConnected}));}catch{}}
@@ -23,6 +26,7 @@ function controls(){
   $('save').disabled=busy||connecting;$('address').disabled=busy||connecting;
 }
 async function readPermission(){
+  if(localHost)return permission='granted';
   if(permissionStatus)return permission=permissionStatus.state;
   try{permissionStatus=await navigator.permissions.query({name:'local-network'});permission=permissionStatus.state;}
   catch{permission='unknown';}return permission;
@@ -43,7 +47,7 @@ async function connect(){
       bridge=new Bridge(LAN_FALLBACK);await bridge.connect();
     }
     online=true;hadConnected=true;remember();state('ESP32 pronto','ok');
-    note('Chi è sulla rete di casa può stampare da questo sito. Nessun codice da inserire.');
+    note(localHost?'Collegamento diretto all’ESP32 sulla rete di casa. Nessun codice da inserire.':'Chi è sulla rete di casa può stampare da questo sito. Nessun codice da inserire.');
     await readPermission();await updateToner();
   }catch(e){online=false;await readPermission();if(permission==='denied')needsPermission();
     else{state('In attesa della stampante','warning');note(e.message,'error');$('connect').textContent='Riprova';$('connect').hidden=false;}}
@@ -134,6 +138,6 @@ async function start(){
   if(permissionStatus?.addEventListener)permissionStatus.addEventListener('change',()=>{
     permission=permissionStatus.state;if(permission==='granted')reconnect();else{online=false;needsPermission();controls();}
   });
-  if(permission==='granted'||(permission==='unknown'&&hadConnected))await connect();else needsPermission();
+  if(localHost||permission==='granted'||(permission==='unknown'&&hadConnected))await connect();else needsPermission();
 }
 void start();

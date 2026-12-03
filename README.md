@@ -6,7 +6,7 @@
 
 Il sito prepara i documenti nel browser e li invia sulla rete locale. L’ESP32 li inoltra alla **HP LaserJet Professional M1217nfw MFP** senza tenere acceso un PC che faccia da server.
 
-> **Versione 0.3 · modalità LAN condivisa.** Nessun link personale e nessun codice da inserire. Chi è sulla rete di casa può usare il sito, dopo il consenso del proprio browser per l’accesso alla rete locale.
+> **Versione 0.3.1 · modalità LAN condivisa.** Nessun link personale e nessun codice da inserire. Chi è sulla rete di casa può usare il sito, dopo il consenso del proprio browser per l’accesso alla rete locale.
 
 ## Cosa puoi fare
 
@@ -32,6 +32,18 @@ flowchart LR
 Il file scelto viene aperto nel browser. Foto e PDF non vengono caricati su GitHub: GitHub Pages serve soltanto HTML, CSS, JavaScript e gli asset di PDF.js.
 
 Durante l’uso bastano **il dispositivo che apre il sito, l’ESP32 e la HP**. Il computer di sviluppo serve solo per programmare la scheda.
+
+## Su iPhone: apri la versione locale
+
+Apri **`http://192.168.1.112/`**, oppure **`http://stampa-casa.local/`** se il dispositivo risolve mDNS. La pagina iniziale è servita dall’ESP32; CSS, JavaScript e PDF.js vengono scaricati da GitHub Pages in HTTPS. Non serve un PC o un server aggiuntivo.
+
+La pagina locale contatta l’API dell’ESP32 sulla **stessa origine HTTP**. Questo evita il percorso da una pagina pubblica HTTPS a un dispositivo HTTP locale, che può essere bloccato dai browser iOS anche dopo aver consentito la rete locale. Chrome su iPhone usa WebKit e non offre necessariamente le eccezioni di Chrome desktop.
+
+La versione GitHub Pages include anche un collegamento alla versione locale. Su HTTP locale il sito usa direttamente il nome o l’IP della pagina aperta, senza configurazione e senza richiedere il permesso web necessario per il percorso pubblico → LAN.
+
+Il collaudo sul dispositivo iPhone effettivo resta necessario. Gli asset provengono da GitHub Pages: questa modalità richiede che il telefono possa scaricarli da Internet. I file selezionati restano nel browser e nella LAN.
+
+Riferimenti: [Chrome per iOS](https://developer.chrome.com/blog/chromium-chronicle-28) · [Mixed Content](https://www.w3.org/TR/mixed-content/).
 
 ## Collegamento condiviso
 
@@ -69,7 +81,7 @@ Riferimento: [significato degli attributi marker in CUPS](https://openprinting.g
 
 2. Installa **esp32 di Espressif Systems**.
 3. Apri [`firmware/firmware.ino`](firmware/firmware.ino). Lascia gli altri file `.h` accanto allo sketch.
-4. Seleziona **ESP32 Dev Module**, scegli la porta USB e carica il firmware.
+4. Seleziona **ESP32 Dev Module**, scegli la porta USB e carica il firmware. `local_ui.h` è già incluso; se modifichi `docs/index.html`, rigeneralo con `npm run build:local` prima di compilare.
 5. Apri il monitor seriale a **115200 baud**, con **Nuova riga**, e premi **EN/RESET**.
 6. Se richiesti, inserisci SSID e password Wi-Fi. Le credenziali rimangono nella NVS della scheda e non devono entrare nella repository.
 7. Verifica che il log indichi il collegamento Wi-Fi e `stampa-casa.local`.
@@ -106,9 +118,9 @@ Il progetto rasterizza i file con [PDF.js](https://mozilla.github.io/pdf.js/) e 
 | --- | --- |
 | Chrome recente su computer | Percorso principale; richiede il permesso LAN |
 | Chrome su Android | Da verificare sul dispositivo e sulla rete effettivi |
-| Safari / iPhone | Il percorso HTTPS → HTTP locale può essere bloccato; collaudo necessario |
+| Safari / Chrome su iPhone | Usa la pagina HTTP dell’ESP32; collaudo sul dispositivo necessario |
 
-CORS è gestito dall’ESP32 per l’origine configurata in `ALLOWED_ORIGIN`. L’origine è `https://UTENTE.github.io`, senza il percorso della repository. Un fork deve aggiornare questa configurazione nel firmware.
+CORS è gestito dall’ESP32 per l’origine configurata in `ALLOWED_ORIGIN`. L’origine è `https://UTENTE.github.io`, senza il percorso della repository. Un fork deve aggiornare questa configurazione nel firmware e l’URL base in `tools/build-local-ui.mjs`, poi eseguire `npm run build:local` prima della compilazione.
 
 Sulla LAN il trasporto HTTP e la NVS non sono cifrati. Il sito pubblico non rende l’ESP32 raggiungibile da Internet; questo progetto non apre porte sul router e non offre stampa da remoto.
 
@@ -120,6 +132,9 @@ Riferimenti: [Chrome Local Network Access](https://developer.chrome.com/blog/loc
 npm ci --ignore-scripts
 npm test
 node --check docs/app.js
+
+# Rigenera la pagina HTML locale prima di compilare il firmware dopo modifiche alla UI
+npm run build:local
 
 # Rigenera gli asset locali di PDF.js dopo un aggiornamento della dipendenza
 npm run vendor
@@ -170,7 +185,7 @@ Le azioni richiedono l’origine autorizzata; i job richiedono inoltre una sessi
 │   │   ├── document.mjs  # Lettura e rendering PDF / immagini
 │   │   └── urf.mjs       # Encoder raster URF
 │   └── vendor/pdfjs/     # PDF.js e licenza, serviti da Pages
-├── firmware/             # Ponte Wi-Fi, mDNS, IPP e lettura toner
+├── firmware/             # Ponte Wi-Fi, mDNS, IPP, toner e pagina HTML locale
 ├── tools/                # Test e strumenti di sviluppo
 ├── package.json
 └── README.md

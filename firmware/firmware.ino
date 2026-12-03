@@ -5,6 +5,7 @@
 #include <ESPmDNS.h>
 #include <esp_system.h>
 #include "test_job.h"
+#include "local_ui.h"
 
 WebServer server(80);
 Preferences prefs;
@@ -23,13 +24,14 @@ String randomId() {
 }
 bool allowed(bool require=true) {
   String origin=server.header("Origin");
-  return (!require && origin.isEmpty()) || origin == ALLOWED_ORIGIN;
+  return (!require && origin.isEmpty()) || origin == ALLOWED_ORIGIN ||
+    origin == String("http://")+WiFi.localIP().toString() || origin == "http://stampa-casa.local";
 }
 void reply(int code, const String& json) {
   server.sendHeader("Cache-Control","no-store");
   server.sendHeader("Vary","Origin");
   if (allowed()) {
-    server.sendHeader("Access-Control-Allow-Origin",ALLOWED_ORIGIN);
+    server.sendHeader("Access-Control-Allow-Origin",server.header("Origin"));
     server.sendHeader("Access-Control-Allow-Methods","GET, POST, OPTIONS");
     server.sendHeader("Access-Control-Allow-Headers","Authorization, Content-Type, X-Request-Id, X-Job-Id, X-Offset, X-Bytes, X-Pages");
   }
@@ -167,9 +169,13 @@ String tonerJSON() {
 void startServer() {
   const char* headers[]={"Origin","Authorization","Content-Length","X-Job-Id","X-Offset","X-Bytes","X-Pages","X-Request-Id"};
   server.collectHeaders(headers,8);
+  server.on("/",HTTP_GET,[](){
+    server.sendHeader("Cache-Control","no-store");
+    server.send_P(200,"text/html; charset=utf-8",LOCAL_INDEX);
+  });
   server.on("/health",HTTP_GET,[](){
     if(!originOK(false))return;
-    reply(200,String("{\"ok\":true,\"device\":\"stampa-casa\",\"version\":\"0.3.0\",\"mode\":\"shared-lan\",\"hostname\":\"stampa-casa.local\",\"ip\":\"")+WiFi.localIP().toString()+"\",\"busy\":"+(job.active?"true":"false")+"}");
+    reply(200,String("{\"ok\":true,\"device\":\"stampa-casa\",\"version\":\"0.3.1\",\"mode\":\"shared-lan\",\"hostname\":\"stampa-casa.local\",\"ip\":\"")+WiFi.localIP().toString()+"\",\"busy\":"+(job.active?"true":"false")+"}");
   });
   server.on("/session",HTTP_POST,[](){
     if(!originOK())return;
@@ -255,7 +261,7 @@ void startServer() {
   if(MDNS.begin(LOCAL_NAME)) {MDNS.addService("http","tcp",80);Serial.println("Nome locale: stampa-casa.local");}
 }
 void setup(){
-  Serial.begin(115200);delay(1500);Serial.println("\nStampa casa 0.3.0 - modalita LAN condivisa");
+  Serial.begin(115200);delay(1500);Serial.println("\nStampa casa 0.3.1 - modalita LAN condivisa");
   connectWifi(false);startServer();
 }
 void loop(){

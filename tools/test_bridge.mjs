@@ -1,5 +1,5 @@
 import {test,afterEach} from 'node:test';import assert from 'node:assert/strict';
-import {Bridge,bridgeOrigin} from '../docs/lib/bridge.mjs';
+import {Bridge,bridgeOrigin,localPageHost} from '../docs/lib/bridge.mjs';
 const original=globalThis.fetch;afterEach(()=>globalThis.fetch=original);
 function mock({badAck=false,failChunk=false}={}){const calls=[];globalThis.fetch=async(url,o)=>{
  calls.push({url,o});let data={ok:true};
@@ -33,4 +33,11 @@ test('a lost block response is not retried and releases the active job',async()=
 test('unexpected offsets are rejected instead of duplicating data',async()=>{
  const calls=mock({badAck:true}),b=new Bridge();await b.connect();await assert.rejects(b.print(new Blob([new Uint8Array(10)]),1),/ordine/);
  assert.ok(calls.some(c=>c.url.endsWith('/jobs/abort')));
+});
+
+test('local HTTP page uses the ESP32 origin without a public-to-local request',()=>{
+ assert.equal(localPageHost({protocol:'http:',hostname:'192.168.10.2'}),'192.168.10.2');
+ assert.equal(localPageHost({protocol:'http:',hostname:'stampa-casa.local'}),'stampa-casa.local');
+ assert.equal(localPageHost({protocol:'https:',hostname:'gabrielegrazzini.github.io'}),null);
+ assert.equal(localPageHost({protocol:'http:',hostname:'untrusted.example'}),null);
 });

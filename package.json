@@ -1,12 +1,13 @@
 {
   "name": "stampa-casa",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "description": "Browser rasterization and ESP32 LAN printing",
   "type": "module",
   "scripts": {
     "test": "node --test tools/test_*.mjs",
-    "vendor": "node tools/vendor-pdfjs.mjs"
+    "vendor": "node tools/vendor-pdfjs.mjs",
+    "build:local": "node tools/build-local-ui.mjs"
   },
   "dependencies": {
     "pdfjs-dist": "6.5.438"

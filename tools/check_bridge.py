@@ -4,8 +4,8 @@ import json,sys
 from pathlib import Path
 from urllib.request import Request,urlopen
 from urllib.error import HTTPError
-if len(sys.argv)!=2:raise SystemExit('Uso: python3 tools/check_bridge.py http://IP_ESP32')
-base=sys.argv[1];origin='https://gabrielegrazzini.github.io';results=[]
+if len(sys.argv) not in [2,3]:raise SystemExit('Uso: python3 tools/check_bridge.py http://IP_ESP32 [ORIGINE]')
+base=sys.argv[1];origin=sys.argv[2] if len(sys.argv)==3 else 'https://gabrielegrazzini.github.io';results=[]
 def check(name,path,status,method='GET',headers=None,data=None):
  h={'Origin':origin};h.update(headers or {})
  req=Request(base+path,method=method,headers=h,data=(b'' if data is None else data) if method=='POST' else None)

@@ -9,6 +9,11 @@ export function bridgeOrigin(host=DEFAULT_HOST){
     !(+a[0]===10||(+a[0]===192&&+a[1]===168)||(+a[0]===172&&+a[1]>=16&&+a[1]<=31)))throw new Error('Indirizzo locale non valido.');
   return `http://${host}`;
 }
+// A page opened on the ESP32 uses its own HTTP origin, avoiding HTTPS -> HTTP mixed content.
+export function localPageHost(location){
+  if(location?.protocol!=='http:')return null;
+  try{bridgeOrigin(location.hostname);return location.hostname;}catch{return null;}
+}
 export class Bridge{
   constructor(host=DEFAULT_HOST){this.origin=bridgeOrigin(host);this.token=null;this.expires=0;}
   async call(path,{method='GET',headers={},body,signal,timeout=15000,auth=false}={}){
